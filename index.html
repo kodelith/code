@@ -163,8 +163,7 @@ function home(){
   for(let i=0;i<4;i++)$('#s'+i).hidden=true;
   document.body.classList.add('menu');
   const o=overlay(`<h1>Card Arena</h1><div class="games"><div class="game on"><b>♠ ♥ ♣ ♦</b>Call Break</div><div class="game"><b>UNO</b>Coming soon</div></div>
-  <p>${myName?`Playing as <strong>${esc(myName)}</strong>${isOp(myName)?' ✔ Operator':''}`:loading?'Loading your name…':''}</p>${myName?`<p><button class="b" id="out">Log out</button>${isOp(myName)?'':'<button class="b" id="del">Delete account</button>'}</p>`:''}<button class="b" id="qp">Quick play</button><button class="b" id="rm">Room</button>
-  <p><label><input type="checkbox" id="ok"> I accept</label></p><p class="legal">Call Break Arena is a free social card game for entertainment only. It has no betting, wagers, real-money features, cash prizes or gambling services.</p>`);
+  <p>${myName?`Playing as <strong>${esc(myName)}</strong>${isOp(myName)?' ✔ Operator':''}`:loading?'Loading your name…':''}</p>${myName?`<p><button class="b" id="out">Log out</button>${isOp(myName)?'':'<button class="b" id="del">Delete account</button>'}</p>`:''}<p class="legal">Call Break Arena is a free social card game for entertainment only. It has no betting, wagers, real-money features, cash prizes or gambling services.</p><p><label><input type="checkbox" id="ok"> I accept</label></p><button class="b" id="qp">Quick play</button><button class="b" id="rm">Room</button>`);
   const ok=$('#ok'),q=$('#qp'),r=$('#rm'),sync=()=>{accepted=ok.checked;try{localStorage.setItem('cb-ok',accepted?'1':'')}catch{};q.disabled=r.disabled=!(accepted&&myName)};
   ok.checked=accepted;ok.onchange=sync;sync();
   if($('#out'))$('#out').onclick=()=>signOut(false);
@@ -200,14 +199,16 @@ async function signIn(n,pw){
   try{
     const h=await hash(n,pw),a=await account();
     if(isOp(n)){if(h!=OP_HASH)return 'Wrong password.'}
-    else if(a){const ref=a.db.doc('names/'+keyOf(n)),snap=await limit(ref.get());
-      if(snap.exists&&snap.data().h){if(snap.data().h!=h)return 'Wrong password, or that name is taken.'}
-      else await limit(ref.set({h}));}
-    else{if(window.claude)return 'Cannot reach accounts. Sign in to Claude and ask for access.';
-      const old=localStorage.getItem('cb-acc-'+keyOf(n));if(old&&old!=h)return 'Wrong password, or that name is taken.';localStorage.setItem('cb-acc-'+keyOf(n),h)}
+    else{
+      let online=false;
+      if(a)try{const ref=a.db.doc('names/'+keyOf(n)),snap=await limit(ref.get());
+        if(snap.exists&&snap.data().h){if(snap.data().h!=h)return 'Wrong password, or that name is taken.'}
+        else await limit(ref.set({h}));online=true}catch{}
+      if(!online){const k='cb-acc-'+keyOf(n),old=localStorage.getItem(k);if(old&&old!=h)return 'Wrong password.';localStorage.setItem(k,h)}
+    }
     keep(n);if(a)a.db.doc(`data/users/${a.id}/me`).set({session:n}).catch(()=>{});
     return null;
-  }catch{return 'Could not save. Check your connection and that you were given access to interact.'}
+  }catch{return 'Login failed. Reload the page and try again.'}
 }
 async function signOut(remove){
   const n=myName,a=await account();
@@ -222,6 +223,10 @@ const limit=p=>Promise.race([p,sleep(8000).then(()=>{throw new Error('timeout')}
 async function account(){
   try{const w=window.claude;if(!w)return null;const db=await limit(w.use('db')),u=await limit(w.use('user')),id=await u?.id();return db&&id?{db,id}:null}catch{return null}
 }
+const opt={hide:false,eight:false,nine:false};
+const OPTS=[['hide','Hide other calls'],['eight','Make a call of 8+ and win the match'],['nine','Total calls 9: all get call + 0.1']];
+const optHTML=()=>'<div class="opts">'+OPTS.map(([k,t])=>`<label><input type="checkbox" data-o="${k}" ${opt[k]?'checked':''}> ${t}</label>`).join('')+'</div>';
+const bindOpts=o=>o.querySelectorAll('[data-o]').forEach(x=>x.onchange=()=>opt[x.dataset.o]=x.checked);
 function quickSetup(){
   const o=overlay(`<h1>Game settings</h1>${optHTML()}<button class="b">Start game</button><button class="b">Back</button>`),[go,back]=o.querySelectorAll('button');
   bindOpts(o);back.onclick=home;go.onclick=()=>start([myName,'Mira','Arjun','Tara'],[null,null,null,null]);
@@ -380,11 +385,8 @@ function render(){
 myName=stored()||'';loading=!myName;try{accepted=localStorage.getItem('cb-ok')=='1'}catch{}
 home();
 (async()=>{
-  for(let i=0;i<3&&window.claude;i++){
-    const a=await account();
-    if(a)try{const m=await limit(a.db.doc(`data/users/${a.id}/me`).get());if(m.exists&&m.data().session)keep(String(m.data().session).slice(0,12));break}catch{}
-    await sleep(1500);
-  }
+  try{const a=await Promise.race([account(),sleep(4000)]);
+    if(a){const m=await limit(a.db.doc(`data/users/${a.id}/me`).get());if(m.exists&&m.data().session)keep(String(m.data().session).slice(0,12))}}catch{}
   loading=false;if($('#qp'))home();
 })();
 }
