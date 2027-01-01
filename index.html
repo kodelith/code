@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Call Break Arena</title>
+<title>index.html</title>
 <meta name="claude:search" content="A free Call Break card game with friends by room code or against bots on a green felt table. You call tricks, play five rounds with spades as trump, and follow the scoreboard.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Libre+Baskerville:wght@700&display=swap">
 <style>
@@ -108,14 +108,16 @@ if(typeof document!='undefined'){
 const $=q=>document.querySelector(q),table=$('#table'),layer=$('#cards');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const SEAT=[[24,61],[87,46],[50,9],[13,46]],HOME=[[50,85],[88,46],[50,13],[12,46]],MID=[[50,48],[59,37],[50,28],[41,37]];
-let S=null,me=0,gen=0,isHost=true,net=null,unsub=null,answer=null,myName='',accepted=false,shown='',drawn='',dealing=false;
+let S=null,me=0,gen=0,isHost=true,net=null,unsub=null,answer=null,myName='',accepted=false,loading=true,shown='',drawn='',dealing=false;
 const place=(e,x,y)=>{const a=e.isConnected&&e.getBoundingClientRect();e.style.left=x+'%';e.style.top=y+'%';if(!a)return;const b=e.getBoundingClientRect(),dx=a.x+a.width/2-b.x-b.width/2,dy=a.y+a.height/2-b.y-b.height/2;if(dx||dy)e.animate([{translate:`${dx}px ${dy}px`},{translate:'0px 0px'}],{duration:420,easing:'cubic-bezier(.22,.8,.24,1)'})};
 let AC=null,muted=false;
-const isOp=n=>String(n).trim().toLowerCase()=='sagar';
+const isOp=n=>['sagar','sagar45'].includes(String(n).trim().toLowerCase());
 function tone(f,d=.15,v=.12,delay=0,type='triangle'){if(!AC||muted)return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}
 function swish(d=.09,v=.25,freq=2500){if(!AC||muted)return;const n=AC.createBufferSource(),b=AC.createBuffer(1,AC.sampleRate*d,AC.sampleRate),x=b.getChannelData(0),f=AC.createBiquadFilter(),g=AC.createGain();for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/x.length)*(1-i/x.length);n.buffer=b;f.type='bandpass';f.frequency.value=freq;g.gain.value=v*2;n.connect(f).connect(g).connect(AC.destination);n.start()}
-const SFX={tap:()=>tone(520,.06,.08),deal:()=>swish(.07,.18,3200),card:()=>{swish(.12,.4,1800);tone(140,.09,.2,.07,'sine')},turn:()=>{tone(880,.18,.08);tone(1320,.25,.06,.09)},win:()=>[660,830,990].forEach((f,i)=>tone(f,.22,.1,i*.07)),fan:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.35,.12,i*.13))};
-document.addEventListener('pointerdown',e=>{AC??=new (window.AudioContext||window.webkitAudioContext)();AC.resume();if(e.target.closest('button.b'))SFX.tap()},true);
+const SFX={tap:()=>{tone(700,.09,.3);tone(1050,.06,.15,.02)},deal:()=>swish(.07,.18,3200),card:()=>{swish(.12,.4,1800);tone(140,.09,.2,.07,'sine')},turn:()=>{tone(880,.18,.08);tone(1320,.25,.06,.09)},win:()=>[660,830,990].forEach((f,i)=>tone(f,.22,.1,i*.07)),fan:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.35,.12,i*.13))};
+function unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}AC??=new (window.AudioContext||window.webkitAudioContext)();if(AC.state!='running')AC.resume()}
+['pointerdown','pointerup','touchend','click','keydown'].forEach(n=>document.addEventListener(n,unlock,true));
+document.addEventListener('click',e=>{if(e.target.closest('button.b,input[type=checkbox]'))SFX.tap()},true);
 const stored=()=>{try{return localStorage.getItem('cb-name-v3')}catch{return null}};
 const PIP=['M50 4C40 24 6 40 6 64c0 22 28 28 40 12-1 10-5 16-12 20h32c-7-4-11-10-12-20 12 16 40 10 40-12C94 40 60 24 50 4Z','M50 92C30 74 5 56 5 32 5 6 40 2 50 26 60 2 95 6 95 32c0 24-25 42-45 60Z','M50 6a20 20 0 0 1 15 33 20 20 0 1 1-11 36c1 10 5 16 12 21H34c7-5 11-11 12-21a20 20 0 1 1-11-36A20 20 0 0 1 50 6Z','M50 3C62 22 74 36 88 50 74 64 62 78 50 97 38 78 26 64 12 50 26 36 38 22 50 3Z'];
 const L4=[[35,36],[65,36],[35,109],[65,109]],L6=[...L4,[35,72],[65,72]],L8=[[35,34],[65,34],[35,59],[65,59],[35,85],[65,85],[35,111],[65,111]];
@@ -150,11 +152,11 @@ function home(){
   layer.innerHTML='';$('#info').textContent='';$('#quit').hidden=true;
   for(let i=0;i<4;i++)$('#s'+i).hidden=true;
   const o=overlay(`<h1>Call Break Arena</h1><p class="legal">Call Break Arena is a free social card game for entertainment only. It has no betting, wagers, real-money features, cash prizes or gambling services.</p>
-  <p><label><input type="checkbox" id="ok"> I accept</label></p><p>${myName?`Playing as <strong>${esc(myName)}</strong>${isOp(myName)?' ✔ Operator':''}`:'<button class="b" id="pick">Choose name</button>'}</p><button class="b" id="qp">Quick play</button><button class="b" id="rm">Room</button>`);
+  <p><label><input type="checkbox" id="ok"> I accept</label></p><p>${myName?`Playing as <strong>${esc(myName)}</strong>${isOp(myName)?' ✔ Operator':''}`:loading?'Loading your name…':'<button class="b" id="pick">Choose name</button>'}</p><button class="b" id="qp">Quick play</button><button class="b" id="rm">Room</button>`);
   const fan=document.createElement('div');fan.className='fan';[12,25,38,51].forEach((c,i)=>{const e=card(c);e.style.rotate=(i-1.5)*9+'deg';fan.append(e)});o.firstChild.prepend(fan);
-  const ok=$('#ok'),q=$('#qp'),r=$('#rm'),sync=()=>{accepted=ok.checked;q.disabled=r.disabled=!(accepted&&myName)};
+  const ok=$('#ok'),q=$('#qp'),r=$('#rm'),sync=()=>{accepted=ok.checked;try{localStorage.setItem('cb-ok',accepted?'1':'')}catch{};q.disabled=r.disabled=!(accepted&&myName)};
   ok.checked=accepted;ok.onchange=sync;sync();
-  if(!myName)$('#pick').onclick=chooseName;
+  if($('#pick'))$('#pick').onclick=chooseName;
   q.onclick=()=>{goFull();start([myName,'Mira','Arjun','Tara'],[null,null,null,null])};
   r.onclick=()=>{goFull();roomMenu()};
 }
@@ -163,7 +165,7 @@ function chooseName(){
   const [ok,back]=o.querySelectorAll('button'),msg=o.querySelector('.msg'),input=$('#name');back.onclick=home;
   let sure='';input.oninput=()=>{sure='';ok.textContent='Save name'};
   ok.onclick=async()=>{
-    let n=input.value.trim().replace(/ +/g,' ');if(isOp(n))n='Sagar';
+    let n=input.value.trim().replace(/ +/g,' ');if(isOp(n))n=n.toLowerCase()=='sagar'?'Sagar':'Sagar45';
     if(!/^[A-Za-z0-9 ]{2,12}$/.test(n)){msg.textContent='Use 2 to 12 letters or numbers.';return}
     if(['mira','arjun','tara'].includes(n.toLowerCase())){msg.textContent='That name belongs to a bot.';return}
     if(sure!=n){sure=n;ok.textContent=`Lock in “${n}”`;return}
@@ -338,8 +340,16 @@ function render(){
     const b=o.querySelector('button');if(b)b.onclick=()=>{o.remove();reply(1)};
   }
 }
-myName=stored()||'';home();
-(async()=>{const a=await account();if(!a)return;try{const m=await a.db.doc(`data/users/${a.id}/me`).get();if(m.exists){keep(String(m.data().name).slice(0,12));if($('#qp'))home()}}catch{}})();
+myName=stored()||'';loading=!myName;try{accepted=localStorage.getItem('cb-ok')=='1'}catch{}
+home();
+(async()=>{
+  for(let i=0;i<3&&window.claude;i++){
+    const a=await account();
+    if(a)try{const m=await limit(a.db.doc(`data/users/${a.id}/me`).get());if(m.exists)keep(String(m.data().name).slice(0,12));break}catch{}
+    await sleep(1500);
+  }
+  loading=false;if($('#qp'))home();
+})();
 }
 if(typeof module!='undefined')module.exports={deal,legal,winner,botCall,botPlay,score,suit};
 </script>
